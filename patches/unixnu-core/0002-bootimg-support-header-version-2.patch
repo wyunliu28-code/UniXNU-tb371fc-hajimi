@@ -23,29 +23,32 @@ index 558ca5e..fb002d4 100644
  
  
  def compile_shim(uefi, base, size, requires_header, scratch):
-@@ -100,7 +101,7 @@ def build(ctx, uefi, fd, dtb, ramdisk=None, output=None):
+@@ -101,10 +101,10 @@ def build(ctx, uefi, fd, dtb, ramdisk=None, output=None):
          else:
              shim = compile_shim(uefi, base, size, requires_header, scratch)
-             tree = patch_dtb(Path(dtb).read_bytes(), ctx.board.get('bootimg', {}).get('dtb_node', []), scratch)
--            if tree[:4] != b'\xd0\x0d\xfe\xed' or struct.unpack_from('>I', tree, 4)[0] != len(tree):
-+            if len(tree) < 8 or tree[:4] != b'\xd0\x0d\xfe\xed' or struct.unpack_from('>I', tree, 4)[0] != len(tree):
-                 raise Error('invalid compiled device tree')
+             if append_dtb:
+                 tree = patch_dtb(Path(dtb).read_bytes(), ctx.board.get('bootimg', {}).get('dtb_node', []), scratch)
+-                if tree[:4] != b'\xd0\x0d\xfe\xed' or struct.unpack_from('>I', tree, 4)[0] != len(tree):
++                if len(tree) < 8 or tree[:4] != b'\xd0\x0d\xfe\xed' or struct.unpack_from('>I', tree, 4)[0] != len(tree):
+                     raise Error('invalid compiled device tree')
+             else:
+                 tree = b''
          combined = shim + firmware
-         # [bootimg.image] kernel_compression selects the kernel encoding. The
-@@ -133,6 +134,12 @@ def build(ctx, uefi, fd, dtb, ramdisk=None, output=None):
-             raise Error(f'encoded ramdisk exceeds the board limit of {maximum} bytes')
+         decoded_size = Path(ramdisk).stat().st_size if ramdisk else 0
+@@ -157,6 +157,12 @@ def build(ctx, uefi, fd, dtb, ramdisk=None, output=None):
          candidate = scratch / 'boot.img'
          command = ['python3', mkbootimg, '--kernel', kernel_path, '--ramdisk', ramdisk_path, '-o', candidate]
-+        if image['header_version'] == 2:
++        if image.get('header_version', 0) == 2:
 +            # v2 also carries a separate, page-aligned DTB. Use the same patched
 +            # tree as the kernel suffix rather than relying on mkbootimg inference.
 +            dtb_path = scratch / 'device.dtb'
 +            dtb_path.write_bytes(tree)
 +            command += ['--dtb', dtb_path]
-         for key in MKBOOTIMG_FLAGS:
+         flags = ('header_version', 'os_version', 'os_patch_level', 'cmdline') if image.get('header_version', 0) >= 3 else MKBOOTIMG_FLAGS
+         for key in flags:
              if key in image:
                  command += [f'--{key}', str(image[key])]
-@@ -163,6 +170,8 @@ def verify(path, combined, tree, ramdisk_path, image, compression='gzip'):
+@@ -187,6 +187,8 @@ def verify(path, combined, tree, ramdisk_path, image, compression='gzip'):
      data = Path(path).read_bytes()
      if data[:8] != b'ANDROID!':
          raise Error('boot image magic missing')
@@ -54,7 +57,7 @@ index 558ca5e..fb002d4 100644
      # header_version sits at offset 40 in both the v0 and the v3/v4 layouts.
      version = struct.unpack_from('<I', data, 40)[0]
      if version != image['header_version']:
-@@ -188,6 +197,25 @@ def verify(path, combined, tree, ramdisk_path, image, compression='gzip'):
+@@ -212,6 +212,25 @@ def verify(path, combined, tree, ramdisk_path, image, compression='gzip'):
              raise Error('boot image OS metadata differs from the qualified template')
          start = page
          ramdisk_start = page * (1 + -(-kernel_size // page))
@@ -80,7 +83,7 @@ index 558ca5e..fb002d4 100644
      kernel = data[start:start + kernel_size]
      if compression == 'gzip':
          unpacker = zlib.decompressobj(16 + zlib.MAX_WBITS)
-@@ -198,4 +226,4 @@ def verify(path, combined, tree, ramdisk_path, image, compression='gzip'):
+@@ -222,4 +222,4 @@ def verify(path, combined, tree, ramdisk_path, image, compression='gzip'):
      if data[ramdisk_start:ramdisk_start + ramdisk_size] != Path(ramdisk_path).read_bytes():
          raise Error('ramdisk bytes differ')
      return {'kernel_sha256': hashlib.sha256(kernel).hexdigest(), 'ramdisk_bytes': ramdisk_size,
