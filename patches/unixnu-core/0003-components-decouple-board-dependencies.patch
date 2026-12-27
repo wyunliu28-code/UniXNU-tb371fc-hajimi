@@ -8,13 +8,13 @@ Board-level platform and touch requirements remain documented under
 board_dependencies.
 ---
 diff --git a/components.toml b/components.toml
-index 585edba..987d4d0 100644
+index 1675ac2..5897c6f 100644
 --- a/components.toml
 +++ b/components.toml
-@@ -87,9 +87,9 @@ revision = "2962e289c9690aeb668072c170679e6fb28bf8de"
+@@ -87,9 +87,9 @@ revision = "0bd6c5e4528833401bd635224862c3f111587866"
  path = "drivers/Adreno740"
  hardware = ["Adreno 740", "SM8550"]
- os_abi = ["ipados-17.7.11-21H461"]
+ os_abi = ["ipados-17.7.11-21H461", "ipados-27.0.1-24A446", "macos-27.3-26C5035r"]
 -board_dependencies = ["ZAP firmware", "GPU power policy", "reserved memory"]
 +board_dependencies = ["SoC GPU platform operations (e.g. Sm8550Platform)", "ZAP firmware", "GPU power policy", "reserved memory"]
  verified_devices = ["sheng"]
@@ -23,8 +23,8 @@ index 585edba..987d4d0 100644
  source_files = ["NativeAdrenoService.cpp"]
  runtime_identifiers = ["NativeAdreno", "NativeAdrenoService.cpp", "org.blu-sharky.NativeAdreno", "NativeAdrenoGpuService", "NativeAdrenoSmmuService", "NativeAdrenoGmuService"]
  build_stage = "kernel"
-@@ -154,7 +154,7 @@ hardware = ["sheng touch event source"]
- os_abi = ["ipados-17.7.11-21H461"]
+@@ -172,7 +172,7 @@ hardware = ["sheng touch event source"]
+ os_abi = ["ipados-17.7.11-21H461", "ipados-27.0.1-24A446", "macos-27.3-26C5035r"]
  board_dependencies = ["touch coordinates and event globals"]
  verified_devices = ["sheng"]
 -dependencies = ["ShengNovatekTouch"]
