@@ -1,21 +1,42 @@
 name: package
 
-# Standard UniXNU device packaging workflow (docs/porting/packaging.md).
-# Runs scripts/package.sh on a macOS runner alongside UniXNU/UniXNU and
-# Denis0x00/uefi-j716f. Because the platform seed (UNIXNU_UNIQUE_CHIP_ID) is
-# baked into the images, run this only in a private/personal fork and delete
-# the run after downloading the artifacts.
+# TB371FC (Lenovo Xiaoxin Pad Pro 12.7 2023) iPadOS 17.7.11 packaging.
 #
-# Additional hardware requirement: provide the normalized stock DTB
-# (see proprietary-files.txt) via a local checkout or DTB URL/secret when
-# assembling boot.img for real hardware.
+# Run this ONLY in a personal/private fork of moluanshanhe/UniXNU-tb371fc-hajimi,
+# after copying this kit into the fork (see packaging/README.md). The platform
+# seed (UNIXNU_UNIQUE_CHIP_ID) is baked into the images, so the artifacts serve
+# one device alone: download them, then delete the run.
+#
+# What this workflow fixes vs the upstream hajimi package.yml (2026-12-03):
+#  1. UniXNU and uefi-j716f are pinned to audited commits instead of main.
+#  2. Ath12kWifi is checked out (pinned) into device/drivers/Ath12kWifi: the
+#     Wi-Fi archive builder (scripts/build-j716f-wifi.py, wired in by wiring
+#     patch 02) fails without it.
+#  3. The TB371FC Wi-Fi/audio wiring patches (patches/tb371fc-wiring/01-04)
+#     are applied before the build.
+#  4. scripts/package.sh is the current official UniXNU template, not the old
+#     17-line version shipped in the device repository.
+#  5. Timeout raised 180 -> 360 minutes (XNU + EDK II + ~7 GiB IPSW on a
+#     macOS runner is slow); trigger is workflow_dispatch only, so no run
+#     starts on an ordinary push.
+#
+# Pinned revisions (verified 2026-12-27):
+#  UniXNU     fed8ee0afac76b60b02ef549c244bc39ec4dc63c
+#  uefi-j716f 247bce6b5454237165e1aef3c168ca018d56c075 (Denis0x00/uefi-j716f HEAD)
+#  Ath12kWifi aa9a1b024ffb5ca782fda6a4f43c23e32f5383af (UniXNU/Ath12kWifi HEAD)
+#  Data-seed core 7b730b231746667d8b7f54746c2c1ce45852611c (UniXNU, PR #244 merge)
+#
+# Still needed at run time (nothing in this file can supply them):
+#  - A repository secret UNIXNU_UNIQUE_CHIP_ID (8 hex digits) OR the
+#    unique_chip_id workflow input; without either, the public default
+#    00000001 is used and the run prints a notice.
+#  - Apple IPSW iPad_Pro_HFR_17.7.11_21H461_Restore.ipsw, downloaded from
+#    updates.cdn-apple.com by `unixnu ipsw fetch` (~7 GiB).
+#  - The stock DTB package/firmware/tb371fc-stock.dtb (already in the repo).
+#  - Wi-Fi/Bluetooth/audio firmware blobs are read from the device's own
+#    stock ROM at install time, not built here (see REPORT2.md).
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - ".github/workflows/j716f-gpu-addon.yml"
-      - ".github/workflows/j716f-wifi-service.yml"
   workflow_dispatch:
     inputs:
       os:
@@ -27,6 +48,22 @@ on:
         description: "Run scripts/package.sh --check only (preflight & patch list)"
         type: boolean
         default: false
+      unixnu_ref:
+        description: "UniXNU core ref (empty: pinned fed8ee0a)"
+        type: string
+        default: "fed8ee0afac76b60b02ef549c244bc39ec4dc63c"
+      uefi_ref:
+        description: "uefi-j716f ref (empty: pinned 247bce6b)"
+        type: string
+        default: "247bce6b5454237165e1aef3c168ca018d56c075"
+      ath12k_ref:
+        description: "Ath12kWifi ref (empty: pinned aa9a1b02)"
+        type: string
+        default: "aa9a1b024ffb5ca782fda6a4f43c23e32f5383af"
+      unique_chip_id:
+        description: "Optional 8-hex-digit platform seed (empty: secret UNIXNU_UNIQUE_CHIP_ID, else default 00000001)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -38,7 +75,7 @@ concurrency:
 jobs:
   package:
     runs-on: macos-26
-    timeout-minutes: 180
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,7 +85,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: UniXNU/UniXNU
-          ref: main
+          ref: ${{ inputs.unixnu_ref }}
           path: UniXNU
           submodules: recursive
 
@@ -62,7 +99,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Denis0x00/uefi-j716f
-          ref: main
+          ref: ${{ inputs.uefi_ref }}
           path: uefi-j716f
           submodules: false
 
@@ -71,6 +108,26 @@ jobs:
           git -C uefi-j716f submodule update --init --depth 1 Common/Mu Common/Mu_OEM_Sample
           git -C uefi-j716f apply --check "$PWD/device/patches/uefi-tb371fc/tb371fc-2944x1840.patch"
           git -C uefi-j716f apply "$PWD/device/patches/uefi-tb371fc/tb371fc-2944x1840.patch"
+
+      - name: Apply TB371FC Wi-Fi/audio wiring patches (packaging kit 01-04)
+        run: |
+          if [ ! -d device/patches/tb371fc-wiring ]; then
+            echo 'Missing device/patches/tb371fc-wiring/*.patch: copy packaging/patches/tb371fc-wiring/ from the kit into the fork first.' >&2
+            exit 1
+          fi
+          for patch in device/patches/tb371fc-wiring/*.patch; do
+            git -C device apply --check "$patch" || { echo "Wiring patch does not apply cleanly: $patch (fork main has moved on; rebase the patch)."; exit 1; }
+            git -C device apply "$patch"
+            echo "applied: $patch"
+          done
+
+      - name: Check out Ath12kWifi module for the Wi-Fi archive builder
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: UniXNU/Ath12kWifi
+          ref: ${{ inputs.ath12k_ref }}
+          path: device/drivers/Ath12kWifi
+          submodules: false
 
       - name: Install macOS host tools
         run: |
@@ -86,13 +143,21 @@ jobs:
           [ "$ok" = 1 ]
 
       - name: Validate platform seed
+        id: seed
         if: ${{ !inputs.check_only }}
         env:
-          seed: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
+          input_seed: ${{ inputs.unique_chip_id }}
+          secret_seed: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
         run: |
-          if ! [[ "$seed" =~ ^[0-9a-fA-F]{8,16}$ ]]; then
-            echo 'Set the repository secret UNIXNU_UNIQUE_CHIP_ID (8-16 hex digits).' >&2
+          SEED="${input_seed:-${secret_seed:-00000001}}"
+          if ! [[ "$SEED" =~ ^[0-9a-fA-F]{8}$ ]]; then
+            echo 'unique_chip_id / UNIXNU_UNIQUE_CHIP_ID must be exactly 8 hex digits.' >&2
             exit 1
+          fi
+          SEED="$(echo "$SEED" | tr 'A-F' 'a-f')"
+          echo "seed=$SEED" >> "$GITHUB_OUTPUT"
+          if [ -z "$input_seed" ] && [ -z "$secret_seed" ]; then
+            echo '::notice::Using public default platform seed 00000001. Set the UNIXNU_UNIQUE_CHIP_ID secret (or the workflow input) to bake a device-specific seed instead.'
           fi
 
       - name: Select Python 3.12 for Data seed builder
@@ -142,7 +207,7 @@ jobs:
       - name: Run scripts/package.sh
         working-directory: device
         env:
-          UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
+          UNIXNU_UNIQUE_CHIP_ID: ${{ steps.seed.outputs.seed }}
           GITHUB_TOKEN: ${{ github.token }}
           OS_TARGET: ${{ inputs.os || '17' }}
           DATA_SEED: ${{ runner.temp }}/tb371fc-data-seed-artifact/data-21H461.dbr
