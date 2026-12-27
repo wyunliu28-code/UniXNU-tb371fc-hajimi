@@ -74,7 +74,15 @@ concurrency:
 
 jobs:
   package:
-    runs-on: macos-26
+    runs-on: macos-15-intel
+    # NOTE (2026-12-28): was macos-26, but macOS arm64 hosted runners were
+    # not acquired in 3 of 4 check_only attempts (runs 52129029325,
+    # 52132412805, 52134355343: "job was not acquired by Runner ... capacity
+    # constraints", each cancelled after 15 min queued). The repo's own
+    # audio/Wi-Fi/AppSync/BT workflows already use macos-15-intel, and the
+    # build cross-compiles for arm64 via Xcode, so an Intel host is fine.
+    # The host-tools check below covers both Homebrew layouts
+    # (/opt/homebrew on arm64, /usr/local on Intel).
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -138,7 +146,8 @@ jobs:
             command -v "$t" >/dev/null || { echo "missing tool: $t"; ok=0; }
           done
           for t in lld-link llvm-lib llvm-rc llvm-nm llvm-objcopy; do
-            [ -f "/opt/homebrew/opt/llvm/bin/$t" ] || [ -f "/opt/homebrew/opt/lld/bin/$t" ] || { echo "missing tool: $t"; ok=0; }
+            [ -f "/opt/homebrew/opt/llvm/bin/$t" ] || [ -f "/opt/homebrew/opt/lld/bin/$t" ] || \
+            [ -f "/usr/local/opt/llvm/bin/$t" ] || [ -f "/usr/local/opt/lld/bin/$t" ] || { echo "missing tool: $t"; ok=0; }
           done
           [ "$ok" = 1 ]
 
