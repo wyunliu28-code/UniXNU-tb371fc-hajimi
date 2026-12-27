@@ -1,0 +1,12 @@
+--- a/board.toml
++++ b/board.toml
+@@ -118,6 +118,9 @@
+   "touch-hid=1",
+   "tb371fc-touch=1",
+   "j716f-buttons=1",
++  "tb371-wifi=6",
++  "tb371-audio=1",
++  "tb371-apr=3",
+ ]
+ timeout = -1
+ boot_menu_theme = "oc-like"

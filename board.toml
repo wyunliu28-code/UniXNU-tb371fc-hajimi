@@ -9,6 +9,28 @@ soc_source = "sm8250"
 os_profile = "ipados-17.7.11-21H461"
 description = "Lenovo Xiaoxin Pad Pro 12.7 (TB371FC) iPadOS 17.7.11 bring-up (ported from TB-J716F)"
 
+[arch]
+# iPadOS 17 只能用 4 KiB CPU 页（框架默认也是 4096；这里写死，避免歧义）。
+page_size = 4096
+
+[ipsw]
+# 与 OS profile profiles/os/ipados-17.7.11-21H461/profile.toml 完全一致。
+# 写在 board 里有两个作用：`unixnu ipsw fetch` / `unixnu release` 的 deps 步骤
+# 不再只依赖 profile 里的 URL；同时把构建要用的 IPSW 输入钉死在设备仓里。
+# 框架做深合并，profile 里的 [ipsw.sha256] 校验值仍保留。
+url = "https://updates.cdn-apple.com/2025SpringFCS/fullrestores/122-77166/DCA6CFE8-90E9-4B92-880D-3DE171798E40/iPad_Pro_HFR_17.7.11_21H461_Restore.ipsw"
+product = "iPad7,1"
+version = "17.7.11"
+build = "21H461"
+device_class = "j120ap"
+chip_id = 32785
+board_id = 12
+fetch = ["KernelCache", "DeviceTree", "StaticTrustCache", "Cryptex1,SystemTrustCache"]
+
+[ipsw.sha256]
+"044-76040-038.dmg" = "3f99b859c9728379110b66657c7b15285bcb1925ad8b5726542e2cdcf8b1028d"
+"044-76034-038.dmg" = "b4908cde41d23e6bc05e6af51a2c9eeb00cf0f863a6a18b1600c96a3fd70414f"
+
 [components]
 include = ["ArmDTPlatform", "ArmCpu", "SoftwareAES", "RamBlock", "GopFramebuffer", "AppleKeyStoreState", "XnuPrelink", "DarwinBoot", "AdrenoFirmware", "AdrenoPM4", "ArmSmmu4K"]
 

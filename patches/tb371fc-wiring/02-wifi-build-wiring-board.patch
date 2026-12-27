@@ -1,0 +1,10 @@
+--- a/board.toml
++++ b/board.toml
+@@ -28,6 +28,7 @@
+   "build-libpthread-kernel.py",
+   "prepare-storage-headers.py",
+   "build-j716f-storage-active.py",
++  "build-j716f-wifi.py",
+   "build-j716f-display-keystore.py",
+ ]
+ 

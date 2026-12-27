@@ -1,0 +1,81 @@
+--- a/porting.toml
++++ b/porting.toml
+@@ -497,14 +497,14 @@
+ 
+ [[area]]
+ id = "network"
+-status = "planned"
++status = "implemented"
+ components = []
+-paths = ["socs/sm8250/kits/Sm8250Platform/Sm8250GeniUart.h", "socs/sm8250/kits/Sm8250Platform/Sm8250GeniUart.c"]
++paths = ["socs/sm8250/kits/Sm8250Platform/Sm8250GeniUart.h", "socs/sm8250/kits/Sm8250Platform/Sm8250GeniUart.c", "package/wifi/**", "scripts/build-j716f-wifi.py", "configs/**"]
+ inputs = [
+   "TB-J716F Wi-Fi/BT (WCN685x / QCA6390) and USB-C gadget networking.",
+ ]
+ configuration = [
+-  "No Wi-Fi, Bluetooth, or USB networking driver is enabled in the current bring-up config.",
++  "Wi-Fi driver code (package/wifi, ath11k stages 1-6) is wired into the build: build-j716f-wifi.py produces build/tb371-wifi/libJ716fWifi.a, all three defconfigs force-load it, and board.toml adds tb371-wifi=6. No hardware verification yet.",
+ ]
+ procedure = [
+   "Plan USB gadget or Wi-Fi bring-up after Stage 7 userland shell access is established.",
+@@ -512,15 +512,16 @@
+ findings = [
+   "Early BSD software loopback and network control initialization passed in r28-r30 checkpoints.",
+   "Extracted TB-J716F stock DTS wireless topology: Qualcomm QCA6390 Wi-Fi (cnss-qca6390 on PCIe RC 0 qcom,pcie@1c00000, wlan-rc-num = 0, wlan-en-gpio = tlmm 20) and QCA6390 Bluetooth (/vendor/bt_qca6390, bt_en_sleep).",
++  "Wired the ath11k Wi-Fi stack into the kernel build (defconfig force-load + board.toml archives entry + tb371-wifi=6 boot arg); host tests Tb371fcPcieBoardTest/J716fWifiScanTest and the hardware trial are still pending.",
+ ]
+ completion = [
+   "Working network connectivity (USB Ethernet or Wi-Fi) under iPadOS.",
+ ]
+ limits = [
+-  "No physical network interface driver is active.",
+-]
+-next_action = [
+-  "Bring up USB peripheral or Wi-Fi networking after Stage 7.",
++  "No physical network interface driver is active on hardware yet; the wiring is build-side only until the PCIe stage-6 trial.",
++]
++next_action = [
++  "Run the host tests, then the PCIe stage-6 hardware trial (read QCA6390 PCI ID 17cb:1101) on boot_b.",
+ ]
+ [[area.evidence]]
+ kind = "source"
+@@ -529,30 +530,30 @@
+ 
+ [[area]]
+ id = "audio"
+-status = "planned"
++status = "implemented"
+ components = []
+-paths = ["configs/j716f_defconfig"]
++paths = ["configs/j716f_defconfig", "package/audio/**", "scripts/build-j716f-display-keystore.py", "board.toml"]
+ inputs = [
+   "TB-J716F quad-speaker / WCD/WSA audio subsystem.",
+ ]
+ configuration = [
+-  "Audio drivers are disabled during kernel and storage bring-up.",
++  "Audio drivers are compiled into libNativeLegacyDisplay.late.a by scripts/build-j716f-display-keystore.py and called from J716fLegacyDisplayProbe.cpp; the probe is gated on boot-arg tb371-audio=1 (playback) or =2 (full-duplex), set in board.toml.",
+ ]
+ procedure = [
+   "Defer audio bring-up until Stage 7 userland is stable.",
+ ]
+ findings = [
+-  "Not yet investigated.",
+-  "Default configs/j716f_defconfig was promoted to Stage 7+ desktop while audio subsystems remain disabled until ADSP/Audio HAL bring-up.",
++  "Audio bring-up investigated: ADSP/APR transport (QcomGlink/QcomSmem/Smp2p/ShengApr), TFA9894 SmartPA board data (I2C 0x34/0x37/0x36/0x35, reset 115/116/118/117, PRI_TDM_RX_0 4-slot 32-bit 48 kHz) and the CoreAudio HAL are present in package/audio and already compiled into the display-keystore archive; only the tb371-audio boot arg was missing.",
++  "No separate audio archive or build script is needed: the audio objects ride in libNativeLegacyDisplay.late.a via board.toml [kernel.embedded_components] GopFramebuffer.",
+ ]
+ completion = [
+   "Audio playback works in iPadOS userland.",
+ ]
+ limits = [
+-  "No audio driver is implemented.",
+-]
+-next_action = [
+-  "Investigate SM8250 audio topology after Stage 7.",
++  "No audio driver has been verified on hardware yet; the microphone codec model (likely WCD9385) is still unconfirmed.",
++]
++next_action = [
++  "Enable tb371-audio=1 on the hardware trial and check native_audio_stats via USB debug; try mode 2 (full-duplex) only after mode 1 plays sound.",
+ ]
+ [[area.evidence]]
+ kind = "source"

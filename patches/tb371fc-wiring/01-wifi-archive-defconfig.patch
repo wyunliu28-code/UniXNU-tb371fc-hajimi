@@ -1,0 +1,24 @@
+--- a/configs/j716f_defconfig
++++ b/configs/j716f_defconfig
+@@ -32,4 +32,4 @@
+ CONFIG_XNU_DT_PANIC_REGION=y
+ 
+ # Consolidated SM8250 + board read-only UFS/SHNGROOT + NativeRamBlock archive.
+-CONFIG_XNU_EXTRA_LD_ARCHIVES="-Wl,-force_load,{tree}/build/j716f-storage-active/libJ716fStorageBringup.a"
++CONFIG_XNU_EXTRA_LD_ARCHIVES="-Wl,-force_load,{tree}/build/j716f-storage-active/libJ716fStorageBringup.a -Wl,-force_load,{tree}/build/tb371-wifi/libJ716fWifi.a"
+--- a/configs/j716f_stage6_defconfig
++++ b/configs/j716f_stage6_defconfig
+@@ -19,4 +19,4 @@
+ CONFIG_XNU_DT_PANIC_REGION=y
+ 
+ # Consolidated SM8250 + board read-only UFS/SHNGROOT storage archive.
+-CONFIG_XNU_EXTRA_LD_ARCHIVES="-Wl,-force_load,{tree}/build/j716f-storage-active/libJ716fStorageBringup.a"
++CONFIG_XNU_EXTRA_LD_ARCHIVES="-Wl,-force_load,{tree}/build/j716f-storage-active/libJ716fStorageBringup.a -Wl,-force_load,{tree}/build/tb371-wifi/libJ716fWifi.a"
+--- a/configs/j716f_stage7_defconfig
++++ b/configs/j716f_stage7_defconfig
+@@ -31,4 +31,4 @@
+ CONFIG_XNU_DT_PANIC_REGION=y
+ 
+ # Consolidated SM8250 + board read-only UFS/SHNGROOT + NativeRamBlock archive.
+-CONFIG_XNU_EXTRA_LD_ARCHIVES="-Wl,-force_load,{tree}/build/j716f-storage-active/libJ716fStorageBringup.a"
++CONFIG_XNU_EXTRA_LD_ARCHIVES="-Wl,-force_load,{tree}/build/j716f-storage-active/libJ716fStorageBringup.a -Wl,-force_load,{tree}/build/tb371-wifi/libJ716fWifi.a"
