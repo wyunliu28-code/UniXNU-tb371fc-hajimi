@@ -124,8 +124,8 @@ jobs:
             exit 1
           fi
           for patch in device/patches/tb371fc-wiring/*.patch; do
-            git -C device apply --check "$patch" || { echo "Wiring patch does not apply cleanly: $patch (fork main has moved on; rebase the patch)."; exit 1; }
-            git -C device apply "$patch"
+            git -C device apply --check "$PWD/$patch" || { echo "Wiring patch does not apply cleanly: $patch (fork main has moved on; rebase the patch)."; exit 1; }
+            git -C device apply "$PWD/$patch"
             echo "applied: $patch"
           done
 
