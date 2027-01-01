@@ -139,7 +139,11 @@ jobs:
 
       - name: Install macOS host tools
         run: |
-          brew install dtc llvm lld cmake mtools blacktop/tap/ipsw
+          brew install dtc llvm lld cmake mtools blacktop/tap/ipsw || {
+            echo 'brew install failed (run 52270717675 hit a python@3.15 link conflict); retrying link with --overwrite'
+            brew link --overwrite python@3.15
+            brew install dtc llvm lld cmake mtools blacktop/tap/ipsw
+          }
           ok=1
           for t in clang xcodebuild make git ninja cmake dtc fdtget fdtput aea compression_tool \
                    mformat mcopy ipsw; do
